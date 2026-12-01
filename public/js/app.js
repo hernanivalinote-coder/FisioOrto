@@ -1,7 +1,7 @@
 /**
  * FisioOrto — Controlador principal da plataforma web de Fisioterapia Ortopédica (ACB).
  */
-import { INITIAL_ADMIN_EMAIL } from './firebase-config.js';
+import { INITIAL_ADMIN_EMAIL, PATIENTS_SHEET_CONFIG } from './firebase-config.js';
 import { BODY_REGIONS, CATALOG, mapIdsToLabels, renderIcon } from './icons-catalog.js';
 import {
   computeAge,
@@ -335,10 +335,16 @@ function renderPatientsView() {
             ${activeCount} em acompanhamento · ${dischargedCount} com alta concluída
           </div>
         </div>
-        <button type="button" id="btn-new-patient" class="btn btn--primary btn--lg">
-          ${renderIcon('plus', 19)}
-          <span>Novo Paciente</span>
-        </button>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+          <button type="button" id="btn-import-sheet" class="btn btn--secondary btn--lg">
+            ${renderIcon('refresh', 18)}
+            <span>Puxar da Planilha ACB</span>
+          </button>
+          <button type="button" id="btn-new-patient" class="btn btn--primary btn--lg">
+            ${renderIcon('plus', 19)}
+            <span>Novo Paciente</span>
+          </button>
+        </div>
       </div>
 
       <div class="toolbar">
@@ -373,12 +379,15 @@ function renderPatientsView() {
               <h3>Nenhum paciente encontrado</h3>
               <p>${
                 state.patients.length === 0
-                  ? 'Cadastre seu primeiro paciente para iniciar a avaliação e registrar evoluções por ícones clicáveis.'
+                  ? 'Cadastre seu primeiro paciente ou puxe os dados diretamente da planilha da ACB no Google Drive.'
                   : 'Nenhum paciente corresponde ao filtro ou busca selecionada.'
               }</p>
               ${
                 state.patients.length === 0
-                  ? `<button type="button" id="btn-empty-new-patient" class="btn btn--primary">${renderIcon('plus', 17)}<span>Cadastrar Paciente</span></button>`
+                  ? `<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;">
+                      <button type="button" id="btn-empty-import-sheet" class="btn btn--secondary">${renderIcon('refresh', 17)}<span>Puxar da Planilha ACB</span></button>
+                      <button type="button" id="btn-empty-new-patient" class="btn btn--primary">${renderIcon('plus', 17)}<span>Cadastrar Paciente</span></button>
+                    </div>`
                   : ''
               }
             </div>
@@ -430,6 +439,8 @@ function renderPatientsView() {
   const openModal = () => openPatientModal(null);
   document.getElementById('btn-new-patient')?.addEventListener('click', openModal);
   document.getElementById('btn-empty-new-patient')?.addEventListener('click', openModal);
+  document.getElementById('btn-import-sheet')?.addEventListener('click', () => openSheetImportModal());
+  document.getElementById('btn-empty-import-sheet')?.addEventListener('click', () => openSheetImportModal());
 
   const searchInput = document.getElementById('patient-search');
   searchInput?.addEventListener('input', (e) => {
@@ -452,6 +463,186 @@ function renderPatientsView() {
   appShell.querySelectorAll('[data-open-patient]').forEach((card) => {
     card.addEventListener('click', () => openPatientDetail(card.dataset.openPatient));
   });
+}
+
+async function openSheetImportModal() {
+  const sheetUrl = `https://docs.google.com/spreadsheets/d/${PATIENTS_SHEET_CONFIG.spreadsheetId}/edit`;
+  modalRoot.innerHTML = `
+    <div class="modal-backdrop" id="sheet-modal-backdrop">
+      <div class="modal-dialog modal-dialog--wide" role="dialog" aria-modal="true" aria-labelledby="sheet-modal-title">
+        <div class="modal-dialog__header">
+          <div>
+            <h2 id="sheet-modal-title">Puxar Pacientes da Planilha ACB</h2>
+            <p style="margin:4px 0 0;font-size:13px;color:var(--text-muted);">
+              Fonte: <a href="${sheetUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--primary);font-weight:600;">Pacientes_FisioOrto (Google Sheets)</a>
+            </p>
+          </div>
+          <button type="button" class="btn btn--ghost" id="btn-close-sheet-modal" aria-label="Fechar">
+            ${renderIcon('x', 20)}
+          </button>
+        </div>
+        <div id="sheet-modal-body" style="padding:18px 0;text-align:center;color:var(--text-secondary);">
+          Conectando à planilha no Google Drive...
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('btn-close-sheet-modal')?.addEventListener('click', closeModal);
+  document.getElementById('sheet-modal-backdrop')?.addEventListener('click', (e) => {
+    if (e.target.id === 'sheet-modal-backdrop') closeModal();
+  });
+
+  const bodyEl = document.getElementById('sheet-modal-body');
+  if (!bodyEl) return;
+
+  let rows = [];
+  try {
+    rows = await service.fetchSheetPatients();
+  } catch (err) {
+    bodyEl.innerHTML = `
+      <div class="empty-state" style="padding:20px;">
+        <h3>Não foi possível ler a planilha</h3>
+        <p>${escapeHtml(err?.message || 'Erro desconhecido ao acessar o Google Sheets.')}</p>
+        <button type="button" id="btn-retry-sheet" class="btn btn--primary">${renderIcon('refresh', 16)}<span>Tentar novamente</span></button>
+      </div>
+    `;
+    document.getElementById('btn-retry-sheet')?.addEventListener('click', () => openSheetImportModal());
+    return;
+  }
+
+  const existingCpfs = new Set(
+    state.patients.map((p) => String(p.cpf || '').replace(/\D/g, '')).filter(Boolean)
+  );
+  const existingNames = new Set(
+    state.patients.map((p) => String(p.name || '').trim().toLowerCase())
+  );
+
+  const isAlreadyImported = (row) => {
+    const cpfDigits = String(row.cpf || '').replace(/\D/g, '');
+    const normName = String(row.name || '').trim().toLowerCase();
+    return (cpfDigits && existingCpfs.has(cpfDigits)) || (!cpfDigits && existingNames.has(normName));
+  };
+
+  let query = '';
+  const selectedIndices = new Set();
+
+  const renderList = () => {
+    const q = query.trim().toLowerCase();
+    const filtered = rows
+      .map((row, idx) => ({ row, idx, exists: isAlreadyImported(row) }))
+      .filter(({ row }) => {
+        if (!q) return true;
+        return (
+          row.name.toLowerCase().includes(q) ||
+          (row.cpf || '').toLowerCase().includes(q) ||
+          (row.diagnosis || '').toLowerCase().includes(q)
+        );
+      });
+
+    bodyEl.style.textAlign = 'left';
+    bodyEl.style.padding = '0';
+    bodyEl.innerHTML = `
+      <div class="sheet-toolbar">
+        <div class="search-box" style="flex:1;">
+          ${renderIcon('search', 16)}
+          <input type="search" id="sheet-search-input" class="input input--sm" placeholder="Buscar na planilha por nome, CPF ou patologia..." value="${escapeHtml(query)}" />
+        </div>
+        <button type="button" id="btn-select-visible-new" class="btn btn--secondary btn--sm">
+          Selecionar novos visíveis
+        </button>
+      </div>
+      <div class="sheet-meta-bar">
+        <span>${rows.length} pacientes na planilha · ${filtered.length} exibidos</span>
+        <strong>${selectedIndices.size} selecionado(s)</strong>
+      </div>
+      <div class="sheet-list">
+        ${
+          filtered.length === 0
+            ? '<p class="print-muted" style="padding:20px;text-align:center;">Nenhum paciente encontrado com esse filtro.</p>'
+            : filtered
+                .map(({ row, idx, exists }) => {
+                  const checked = selectedIndices.has(idx);
+                  return `
+                    <label class="sheet-row ${exists ? 'is-existing' : ''}">
+                      <input type="checkbox" data-sheet-idx="${idx}" ${checked ? 'checked' : ''} ${exists ? 'disabled' : ''} />
+                      <div class="sheet-row__info">
+                        <div class="sheet-row__name">
+                          <span>${escapeHtml(row.name)}</span>
+                          ${exists ? '<span class="tag">Já cadastrado</span>' : ''}
+                        </div>
+                        <div class="sheet-row__sub">
+                          ${row.cpf ? `<span>CPF: ${escapeHtml(row.cpf)}</span>` : ''}
+                          ${row.phone ? `<span>Tel: ${escapeHtml(row.phone)}</span>` : ''}
+                          ${row.diagnosis ? `<span>${escapeHtml(row.diagnosis)}</span>` : ''}
+                        </div>
+                      </div>
+                    </label>
+                  `;
+                })
+                .join('')
+        }
+      </div>
+      <div class="modal-dialog__footer" style="margin-top:14px;">
+        <button type="button" class="btn btn--secondary" id="btn-cancel-sheet">Cancelar</button>
+        <button type="button" class="btn btn--primary" id="btn-confirm-import-sheet" ${selectedIndices.size === 0 ? 'disabled' : ''}>
+          ${renderIcon('checkCircle', 17)}
+          <span>Importar ${selectedIndices.size || ''} selecionado(s)</span>
+        </button>
+      </div>
+    `;
+
+    const searchEl = document.getElementById('sheet-search-input');
+    searchEl?.addEventListener('input', (e) => {
+      query = e.target.value;
+      renderList();
+      const next = document.getElementById('sheet-search-input');
+      if (next) {
+        next.focus();
+        next.setSelectionRange(next.value.length, next.value.length);
+      }
+    });
+
+    document.getElementById('btn-cancel-sheet')?.addEventListener('click', closeModal);
+
+    document.getElementById('btn-select-visible-new')?.addEventListener('click', () => {
+      for (const item of filtered) {
+        if (!item.exists) selectedIndices.add(item.idx);
+      }
+      renderList();
+    });
+
+    bodyEl.querySelectorAll('[data-sheet-idx]').forEach((chk) => {
+      chk.addEventListener('change', (e) => {
+        const idx = Number(chk.dataset.sheetIdx);
+        if (e.target.checked) selectedIndices.add(idx);
+        else selectedIndices.delete(idx);
+        renderList();
+      });
+    });
+
+    document.getElementById('btn-confirm-import-sheet')?.addEventListener('click', async () => {
+      const btn = document.getElementById('btn-confirm-import-sheet');
+      if (btn) btn.disabled = true;
+      try {
+        const chosen = [...selectedIndices].map((i) => rows[i]).filter(Boolean);
+        const { createdCount, skippedCount } = await service.importPatientsFromSheet(chosen);
+        await refreshPatients();
+        closeModal();
+        showToast(
+          skippedCount > 0
+            ? `${createdCount} paciente(s) importado(s) (${skippedCount} já cadastrado(s)).`
+            : `${createdCount} paciente(s) importado(s) da Planilha ACB!`
+        );
+        render();
+      } catch (err) {
+        showToast(err?.message || 'Erro ao importar pacientes.', 'error');
+        if (btn) btn.disabled = false;
+      }
+    });
+  };
+
+  renderList();
 }
 
 async function openPatientDetail(patientId, preferredTab = null) {

@@ -30,3 +30,10 @@ export function isFirebaseConfigured() {
       !String(FIREBASE_CONFIG.projectId).startsWith('COLE_AQUI')
   );
 }
+
+// Planilha "Pacientes_FisioOrto" criada na pasta ACB do Google Drive
+export const PATIENTS_SHEET_CONFIG = {
+  spreadsheetId: '1aRc3A3ktJuvfSETfoo9jq-K6H9S-5madL_j0BKHBEEU',
+  range: 'A1:G1000',
+};
+

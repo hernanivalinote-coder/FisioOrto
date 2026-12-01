@@ -7,6 +7,7 @@
 import {
   FIREBASE_CONFIG,
   INITIAL_ADMIN_EMAIL,
+  PATIENTS_SHEET_CONFIG,
   isFirebaseConfigured,
 } from './firebase-config.js';
 import {
@@ -15,8 +16,10 @@ import {
   isValidEmail,
   normalizeEmail,
 } from './clinical-text.js';
+import { fetchPatientsFromGoogleSheet } from './sheets-service.js';
 
 const DEMO_STORAGE_KEY = 'fisioorto_demo_store_v1';
+const GOOGLE_TOKEN_STORAGE_KEY = 'fisioorto_google_access_token';
 const FIREBASE_CDN_VERSION = '11.0.2';
 
 function createInitialDemoData() {
@@ -552,6 +555,57 @@ class DemoDataService {
     this.store.authorizedUsers = this.store.authorizedUsers.filter((u) => u.email !== norm);
     this._save();
   }
+
+  async fetchSheetPatients() {
+    return [
+      {
+        rowNumber: 2,
+        name: 'Ana Paula Rodrigues (Planilha ACB)',
+        cpf: '456.789.012-34',
+        cartaoSus: '700 1122 3344 5566',
+        birthDate: '1982-04-12',
+        phone: '(62) 99888-1122',
+        profession: 'Costureira',
+        diagnosis: 'Tendinopatia do manguito rotador D',
+      },
+      {
+        rowNumber: 3,
+        name: 'José Carlos Pereira (Planilha ACB)',
+        cpf: '567.890.123-45',
+        cartaoSus: '',
+        birthDate: '',
+        phone: '(62) 99777-3344',
+        profession: '',
+        diagnosis: 'Artrose de joelho bilateral (M17)',
+      },
+    ];
+  }
+
+  async importPatientsFromSheet(selectedRows = []) {
+    const existingCpfs = new Set(
+      this.store.patients.map((p) => String(p.cpf || '').replace(/\D/g, '')).filter(Boolean)
+    );
+    const existingNames = new Set(
+      this.store.patients.map((p) => String(p.name || '').trim().toLowerCase())
+    );
+    let createdCount = 0;
+    let skippedCount = 0;
+
+    for (const row of selectedRows) {
+      const cpfDigits = String(row.cpf || '').replace(/\D/g, '');
+      const normName = String(row.name || '').trim().toLowerCase();
+      if ((cpfDigits && existingCpfs.has(cpfDigits)) || (!cpfDigits && existingNames.has(normName))) {
+        skippedCount += 1;
+        continue;
+      }
+      await this.createPatient(row);
+      if (cpfDigits) existingCpfs.add(cpfDigits);
+      if (normName) existingNames.add(normName);
+      createdCount += 1;
+    }
+
+    return { createdCount, skippedCount };
+  }
 }
 
 class FirebaseDataService {
@@ -563,6 +617,22 @@ class FirebaseDataService {
     this.fbAuth = null;
     this.fbStore = null;
     this.currentUser = null;
+    this.googleAccessToken = null;
+    try {
+      this.googleAccessToken = sessionStorage.getItem(GOOGLE_TOKEN_STORAGE_KEY) || null;
+    } catch {
+      this.googleAccessToken = null;
+    }
+  }
+
+  _setGoogleAccessToken(token) {
+    this.googleAccessToken = token || null;
+    try {
+      if (token) sessionStorage.setItem(GOOGLE_TOKEN_STORAGE_KEY, token);
+      else sessionStorage.removeItem(GOOGLE_TOKEN_STORAGE_KEY);
+    } catch {
+      // Ignore sessionStorage errors
+    }
   }
 
   async _ensureSdk() {
@@ -582,12 +652,23 @@ class FirebaseDataService {
 
   async init(onAuthChange) {
     await this._ensureSdk();
-    const { onAuthStateChanged } = this.fbAuth;
+    const { onAuthStateChanged, getRedirectResult, GoogleAuthProvider } = this.fbAuth;
     const { doc, getDoc, setDoc, serverTimestamp } = this.fbStore;
+
+    try {
+      const redirectResult = await getRedirectResult(this.auth);
+      if (redirectResult) {
+        const cred = GoogleAuthProvider.credentialFromResult(redirectResult);
+        if (cred?.accessToken) this._setGoogleAccessToken(cred.accessToken);
+      }
+    } catch {
+      // Ignore redirect result errors
+    }
 
     return onAuthStateChanged(this.auth, async (user) => {
       this.currentUser = user;
       if (!user) {
+        this._setGoogleAccessToken(null);
         onAuthChange({ status: 'signed_out', user: null, profile: null });
         return;
       }
@@ -650,9 +731,12 @@ class FirebaseDataService {
     await this._ensureSdk();
     const { GoogleAuthProvider, signInWithPopup, signInWithRedirect } = this.fbAuth;
     const provider = new GoogleAuthProvider();
+    provider.addScope('https://www.googleapis.com/auth/spreadsheets.readonly');
     provider.setCustomParameters({ prompt: 'select_account' });
     try {
-      await signInWithPopup(this.auth, provider);
+      const result = await signInWithPopup(this.auth, provider);
+      const cred = GoogleAuthProvider.credentialFromResult(result);
+      if (cred?.accessToken) this._setGoogleAccessToken(cred.accessToken);
     } catch (err) {
       if (err?.code === 'auth/popup-blocked' || err?.code === 'auth/operation-not-supported-in-this-environment') {
         await signInWithRedirect(this.auth, provider);
@@ -662,8 +746,76 @@ class FirebaseDataService {
     }
   }
 
+  async authorizeGoogleSheets() {
+    await this._ensureSdk();
+    const { GoogleAuthProvider, signInWithPopup } = this.fbAuth;
+    const provider = new GoogleAuthProvider();
+    provider.addScope('https://www.googleapis.com/auth/spreadsheets.readonly');
+    if (this.currentUser?.email) {
+      provider.setCustomParameters({ login_hint: this.currentUser.email });
+    }
+    const result = await signInWithPopup(this.auth, provider);
+    const cred = GoogleAuthProvider.credentialFromResult(result);
+    if (!cred?.accessToken) {
+      throw new Error('Não foi possível obter permissão de leitura da planilha Google.');
+    }
+    this._setGoogleAccessToken(cred.accessToken);
+    return cred.accessToken;
+  }
+
+  async fetchSheetPatients() {
+    if (!this.googleAccessToken) {
+      await this.authorizeGoogleSheets();
+    }
+    try {
+      return await fetchPatientsFromGoogleSheet({
+        accessToken: this.googleAccessToken,
+        spreadsheetId: PATIENTS_SHEET_CONFIG.spreadsheetId,
+        range: PATIENTS_SHEET_CONFIG.range,
+      });
+    } catch (err) {
+      if (err?.code === 'SHEETS_TOKEN_EXPIRED' || err?.code === 'SHEETS_NO_TOKEN') {
+        const token = await this.authorizeGoogleSheets();
+        return fetchPatientsFromGoogleSheet({
+          accessToken: token,
+          spreadsheetId: PATIENTS_SHEET_CONFIG.spreadsheetId,
+          range: PATIENTS_SHEET_CONFIG.range,
+        });
+      }
+      throw err;
+    }
+  }
+
+  async importPatientsFromSheet(selectedRows = []) {
+    const existing = await this.listPatients();
+    const existingCpfs = new Set(
+      existing.map((p) => String(p.cpf || '').replace(/\D/g, '')).filter(Boolean)
+    );
+    const existingNames = new Set(
+      existing.map((p) => String(p.name || '').trim().toLowerCase())
+    );
+    let createdCount = 0;
+    let skippedCount = 0;
+
+    for (const row of selectedRows) {
+      const cpfDigits = String(row.cpf || '').replace(/\D/g, '');
+      const normName = String(row.name || '').trim().toLowerCase();
+      if ((cpfDigits && existingCpfs.has(cpfDigits)) || (!cpfDigits && existingNames.has(normName))) {
+        skippedCount += 1;
+        continue;
+      }
+      await this.createPatient(row);
+      if (cpfDigits) existingCpfs.add(cpfDigits);
+      if (normName) existingNames.add(normName);
+      createdCount += 1;
+    }
+
+    return { createdCount, skippedCount };
+  }
+
   async signOut() {
     await this._ensureSdk();
+    this._setGoogleAccessToken(null);
     await this.fbAuth.signOut(this.auth);
   }
 

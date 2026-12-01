@@ -113,3 +113,27 @@ test('escapeHtml protege contra injeção HTML e formatDateBr formata datas ISO'
   assert.equal(formatDateBr('2026-11-27'), '27/11/2026');
   assert.equal(formatDateBr(''), '—');
 });
+
+import {
+  normalizeSheetDateToIso,
+  parseSheetRowsToPatients,
+} from '../public/js/sheets-service.js';
+
+test('parseSheetRowsToPatients converte linhas da planilha ACB com CPF, Cartão SUS e datas BR', () => {
+  const rows = [
+    ['Nome do Paciente', 'CPF', 'Cartão SUS', 'Data de Nascimento', 'Contato', 'Profissão', 'Patologia'],
+    ['João da Silva', '12345678901', '700001234567890', '15/03/1980', '(62) 99999-1111', 'Pedreiro', 'Lombalgia'],
+    ['', '', '', '', '', '', ''],
+  ];
+
+  const result = parseSheetRowsToPatients(rows);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].name, 'João da Silva');
+  assert.equal(result[0].cpf, '123.456.789-01');
+  assert.equal(result[0].cartaoSus, '700 0012 3456 7890');
+  assert.equal(result[0].birthDate, '1980-03-15');
+  assert.equal(result[0].phone, '(62) 99999-1111');
+  assert.equal(result[0].profession, 'Pedreiro');
+  assert.equal(result[0].diagnosis, 'Lombalgia');
+  assert.equal(normalizeSheetDateToIso('2026-12-01'), '2026-12-01');
+});
