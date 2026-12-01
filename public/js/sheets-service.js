@@ -360,3 +360,63 @@ export async function autoAllocateScheduleInGoogleSheet({ accessToken, spreadshe
 
   return plan;
 }
+
+export async function updatePatientSessionsInGoogleSheet({
+  accessToken,
+  spreadsheetId,
+  patient,
+  sessionCount,
+}) {
+  if (!accessToken || !spreadsheetId || !patient?.name) return false;
+
+  const range = "'Cadastro de Pacientes'!A1:M1000";
+  const getUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
+    spreadsheetId
+  )}/values/${encodeURIComponent(range)}`;
+
+  const getRes = await fetch(getUrl, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!getRes.ok) return false;
+
+  const data = await getRes.json();
+  const values = data.values || [];
+  if (values.length < 2) return false;
+
+  const targetCpf = String(patient.cpf || '').replace(/\D/g, '');
+  const targetName = String(patient.name || '').trim().toLowerCase();
+
+  let matchRowNumber = -1;
+  for (let i = 1; i < values.length; i += 1) {
+    const row = values[i] || [];
+    const rowName = String(row[1] || '').trim().toLowerCase();
+    const rowCpf = String(row[3] || '').replace(/\D/g, '');
+    if (targetCpf && rowCpf && (rowCpf === targetCpf || rowCpf.padStart(11, '0') === targetCpf.padStart(11, '0'))) {
+      matchRowNumber = i + 1;
+      break;
+    }
+    if (rowName && rowName === targetName) {
+      matchRowNumber = i + 1;
+      break;
+    }
+  }
+
+  if (matchRowNumber === -1) return false;
+
+  const putUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
+    spreadsheetId
+  )}/values/${encodeURIComponent(`'Cadastro de Pacientes'!L${matchRowNumber}`)}?valueInputOption=USER_ENTERED`;
+
+  const putRes = await fetch(putUrl, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      values: [[Number(sessionCount) || 0]],
+    }),
+  });
+
+  return putRes.ok;
+}

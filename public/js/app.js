@@ -498,6 +498,16 @@ async function openSheetImportModal() {
 
   let rows = [];
   try {
+    try {
+      const alloc = await service.autoAllocateSheetSchedule();
+      if (alloc?.allocatedCount > 0 || alloc?.freedCount > 0) {
+        showToast(
+          `Agenda ACB sincronizada: ${alloc.allocatedCount} alocado(s), ${alloc.freedCount} vaga(s) liberada(s).`
+        );
+      }
+    } catch {
+      // Se falhar a escrita automática (ex: usuário só tem permissão de leitura), continua lendo a planilha
+    }
     rows = await service.fetchSheetPatients();
   } catch (err) {
     bodyEl.innerHTML = `

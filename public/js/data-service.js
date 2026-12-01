@@ -19,6 +19,7 @@ import {
 import {
   autoAllocateScheduleInGoogleSheet,
   fetchPatientsFromGoogleSheet,
+  updatePatientSessionsInGoogleSheet,
 } from './sheets-service.js';
 
 const DEMO_STORAGE_KEY = 'fisioorto_demo_store_v1';
@@ -946,6 +947,20 @@ class FirebaseDataService {
       });
   }
 
+  async _trySyncSessionsToSheet(patient, sessionCount) {
+    if (!this.googleAccessToken || !patient) return;
+    try {
+      await updatePatientSessionsInGoogleSheet({
+        accessToken: this.googleAccessToken,
+        spreadsheetId: PATIENTS_SHEET_CONFIG.spreadsheetId,
+        patient,
+        sessionCount,
+      });
+    } catch {
+      // Falha silenciosa para não interromper o registro clínico no Firestore
+    }
+  }
+
   async addEvolution(patientId, evoData) {
     const { collection, addDoc } = this.fbStore;
     const now = new Date().toISOString();
@@ -962,10 +977,11 @@ class FirebaseDataService {
     };
     const ref = await addDoc(collection(this.db, 'patients', patientId, 'evolutions'), record);
     const allEvos = await this.listEvolutions(patientId);
-    await this.updatePatient(patientId, {
+    const updatedPatient = await this.updatePatient(patientId, {
       sessionCount: allEvos.length,
       lastEva: record.eva,
     });
+    await this._trySyncSessionsToSheet(updatedPatient, allEvos.length);
     return { id: ref.id, ...record };
   }
 
@@ -974,10 +990,11 @@ class FirebaseDataService {
     await deleteDoc(doc(this.db, 'patients', patientId, 'evolutions', evolutionId));
     const allEvos = await this.listEvolutions(patientId);
     const latest = allEvos[0];
-    await this.updatePatient(patientId, {
+    const updatedPatient = await this.updatePatient(patientId, {
       sessionCount: allEvos.length,
       lastEva: latest ? latest.eva : null,
     });
+    await this._trySyncSessionsToSheet(updatedPatient, allEvos.length);
   }
 
   async saveDischarge(patientId, discharge) {
