@@ -32,6 +32,7 @@ export function parseSheetRowsToPatients(values = []) {
   const findCol = (candidates) =>
     headers.findIndex((h) => candidates.some((c) => h === c || h.includes(c)));
 
+  const idxEvalDate = findCol(['data da avaliacao', 'data avaliacao']);
   const idxName = findCol(['nome do paciente', 'nome']);
   const idxCpf = findCol(['cpf']);
   const idxSus = findCol(['cartao sus', 'cns', 'sus']);
@@ -50,6 +51,7 @@ export function parseSheetRowsToPatients(values = []) {
     const name = String(row[idxName] ?? '').trim();
     if (!name) continue;
 
+    const rawEvalDate = idxEvalDate !== -1 ? String(row[idxEvalDate] ?? '').trim() : '';
     const rawCpf = idxCpf !== -1 ? String(row[idxCpf] ?? '').trim() : '';
     const rawSus = idxSus !== -1 ? String(row[idxSus] ?? '').trim() : '';
     const rawBirth = idxBirth !== -1 ? String(row[idxBirth] ?? '').trim() : '';
@@ -59,6 +61,7 @@ export function parseSheetRowsToPatients(values = []) {
 
     patients.push({
       rowNumber: i + 1,
+      evaluationDate: normalizeSheetDateToIso(rawEvalDate),
       name,
       cpf: formatCpf(rawCpf),
       cartaoSus: formatCartaoSus(rawSus),
