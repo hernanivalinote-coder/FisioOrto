@@ -498,16 +498,6 @@ async function openSheetImportModal() {
 
   let rows = [];
   try {
-    try {
-      const alloc = await service.autoAllocateSheetSchedule();
-      if (alloc?.allocatedCount > 0 || alloc?.freedCount > 0) {
-        showToast(
-          `Agenda ACB sincronizada: ${alloc.allocatedCount} alocado(s), ${alloc.freedCount} vaga(s) liberada(s).`
-        );
-      }
-    } catch {
-      // Se falhar a escrita automática (ex: usuário só tem permissão de leitura), continua lendo a planilha
-    }
     rows = await service.fetchSheetPatients();
   } catch (err) {
     bodyEl.innerHTML = `
@@ -558,10 +548,6 @@ async function openSheetImportModal() {
           ${renderIcon('search', 16)}
           <input type="search" id="sheet-search-input" class="input input--sm" placeholder="Buscar na planilha por nome, CPF ou patologia..." value="${escapeHtml(query)}" />
         </div>
-        <button type="button" id="btn-auto-allocate-sheet" class="btn btn--soft btn--sm" title="Aloca pacientes 'Em atendimento' no primeiro horário livre e libera vagas de 'Finalizado'">
-          ${renderIcon('calendar', 15)}
-          <span>Auto-Alocar Horários</span>
-        </button>
         <button type="button" id="btn-select-visible-new" class="btn btn--secondary btn--sm">
           Selecionar novos visíveis
         </button>
@@ -621,23 +607,6 @@ async function openSheetImportModal() {
     });
 
     document.getElementById('btn-cancel-sheet')?.addEventListener('click', closeModal);
-
-    document.getElementById('btn-auto-allocate-sheet')?.addEventListener('click', async () => {
-      const btn = document.getElementById('btn-auto-allocate-sheet');
-      if (btn) btn.disabled = true;
-      try {
-        const res = await service.autoAllocateSheetSchedule();
-        showToast(
-          `Agenda atualizada: ${res.allocatedCount} alocado(s), ${res.freedCount} vaga(s) liberada(s)${
-            res.waitlistedCount ? `, ${res.waitlistedCount} em fila de espera` : ''
-          }.`
-        );
-        await openSheetImportModal();
-      } catch (err) {
-        showToast(err?.message || 'Erro ao alocar horários na planilha.', 'error');
-        if (btn) btn.disabled = false;
-      }
-    });
 
     document.getElementById('btn-select-visible-new')?.addEventListener('click', () => {
       for (const item of filtered) {
