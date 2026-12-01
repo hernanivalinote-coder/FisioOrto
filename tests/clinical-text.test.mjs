@@ -137,3 +137,33 @@ test('parseSheetRowsToPatients converte linhas da planilha ACB com CPF, Cartão 
   assert.equal(result[0].diagnosis, 'Lombalgia');
   assert.equal(normalizeSheetDateToIso('2026-12-01'), '2026-12-01');
 });
+
+import { computeAutoSchedulePlan } from '../public/js/sheets-service.js';
+
+test('computeAutoSchedulePlan aloca no primeiro horário livre e libera vaga ao finalizar', () => {
+  const cadastroValues = [
+    ['Data', 'Nome', 'Nasc', 'CPF', 'SUS', 'Tel', 'Prof', 'Diag', 'Status', 'Turno', 'Enc', 'Real', 'Horario'],
+    ['', 'Paciente A', '', '', '', '', '', '', 'Em atendimento', 'Manhã', '10', '0', ''],
+    ['', 'Paciente B', '', '', '', '', '', '', 'Finalizado', 'Manhã', '10', '10', 'Manhã · 07:00 - 07:30'],
+    ['', 'Paciente C', '', '', '', '', '', '', 'Em atendimento', 'Tarde', '20', '0', ''],
+  ];
+  const manhaValues = [
+    ['AGENDA MANHÃ'],
+    ['Horário', 'Vaga 1', 'Vaga 2', 'Vaga 3', 'Vaga 4', 'Vaga 5'],
+    ['07:00 - 07:30', 'Paciente B', '', '', '', ''],
+  ];
+  const tardeValues = [
+    ['AGENDA TARDE'],
+    ['Horário', 'Dias', 'Vaga 1', 'Vaga 2', 'Vaga 3', 'Vaga 4', 'Vaga 5'],
+    ['15:00 - 15:30', 'Seg a Qui', '', '', '', '', ''],
+  ];
+
+  const plan = computeAutoSchedulePlan({ cadastroValues, manhaValues, tardeValues });
+  assert.equal(plan.freedCount, 1);
+  assert.equal(plan.allocatedCount, 2);
+  assert.equal(plan.manhaVagas[0][0], 'Paciente A');
+  assert.equal(plan.tardeVagas[0][0], 'Paciente C');
+  assert.equal(plan.cadastroUpdates[0][4], 'Manhã · 07:00 - 07:30 (Seg a Sex)');
+  assert.equal(plan.cadastroUpdates[1][4], 'Finalizado');
+  assert.equal(plan.cadastroUpdates[2][4], 'Tarde · 15:00 - 15:30 (Seg a Qui)');
+});

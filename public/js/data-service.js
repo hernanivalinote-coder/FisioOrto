@@ -16,7 +16,10 @@ import {
   isValidEmail,
   normalizeEmail,
 } from './clinical-text.js';
-import { fetchPatientsFromGoogleSheet } from './sheets-service.js';
+import {
+  autoAllocateScheduleInGoogleSheet,
+  fetchPatientsFromGoogleSheet,
+} from './sheets-service.js';
 
 const DEMO_STORAGE_KEY = 'fisioorto_demo_store_v1';
 const GOOGLE_TOKEN_STORAGE_KEY = 'fisioorto_google_access_token';
@@ -606,6 +609,10 @@ class DemoDataService {
 
     return { createdCount, skippedCount };
   }
+
+  async autoAllocateSheetSchedule() {
+    return { allocatedCount: 1, freedCount: 0, waitlistedCount: 0 };
+  }
 }
 
 class FirebaseDataService {
@@ -731,7 +738,7 @@ class FirebaseDataService {
     await this._ensureSdk();
     const { GoogleAuthProvider, signInWithPopup, signInWithRedirect } = this.fbAuth;
     const provider = new GoogleAuthProvider();
-    provider.addScope('https://www.googleapis.com/auth/spreadsheets.readonly');
+    provider.addScope('https://www.googleapis.com/auth/spreadsheets');
     provider.setCustomParameters({ prompt: 'select_account' });
     try {
       const result = await signInWithPopup(this.auth, provider);
@@ -750,14 +757,14 @@ class FirebaseDataService {
     await this._ensureSdk();
     const { GoogleAuthProvider, signInWithPopup } = this.fbAuth;
     const provider = new GoogleAuthProvider();
-    provider.addScope('https://www.googleapis.com/auth/spreadsheets.readonly');
+    provider.addScope('https://www.googleapis.com/auth/spreadsheets');
     if (this.currentUser?.email) {
       provider.setCustomParameters({ login_hint: this.currentUser.email });
     }
     const result = await signInWithPopup(this.auth, provider);
     const cred = GoogleAuthProvider.credentialFromResult(result);
     if (!cred?.accessToken) {
-      throw new Error('Não foi possível obter permissão de leitura da planilha Google.');
+      throw new Error('Não foi possível obter permissão de acesso à planilha Google.');
     }
     this._setGoogleAccessToken(cred.accessToken);
     return cred.accessToken;
@@ -780,6 +787,27 @@ class FirebaseDataService {
           accessToken: token,
           spreadsheetId: PATIENTS_SHEET_CONFIG.spreadsheetId,
           range: PATIENTS_SHEET_CONFIG.range,
+        });
+      }
+      throw err;
+    }
+  }
+
+  async autoAllocateSheetSchedule() {
+    if (!this.googleAccessToken) {
+      await this.authorizeGoogleSheets();
+    }
+    try {
+      return await autoAllocateScheduleInGoogleSheet({
+        accessToken: this.googleAccessToken,
+        spreadsheetId: PATIENTS_SHEET_CONFIG.spreadsheetId,
+      });
+    } catch (err) {
+      if (err?.code === 'SHEETS_TOKEN_EXPIRED' || err?.code === 'SHEETS_NO_TOKEN') {
+        const token = await this.authorizeGoogleSheets();
+        return autoAllocateScheduleInGoogleSheet({
+          accessToken: token,
+          spreadsheetId: PATIENTS_SHEET_CONFIG.spreadsheetId,
         });
       }
       throw err;

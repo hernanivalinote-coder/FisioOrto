@@ -548,6 +548,10 @@ async function openSheetImportModal() {
           ${renderIcon('search', 16)}
           <input type="search" id="sheet-search-input" class="input input--sm" placeholder="Buscar na planilha por nome, CPF ou patologia..." value="${escapeHtml(query)}" />
         </div>
+        <button type="button" id="btn-auto-allocate-sheet" class="btn btn--soft btn--sm" title="Aloca pacientes 'Em atendimento' no primeiro horário livre e libera vagas de 'Finalizado'">
+          ${renderIcon('calendar', 15)}
+          <span>Auto-Alocar Horários</span>
+        </button>
         <button type="button" id="btn-select-visible-new" class="btn btn--secondary btn--sm">
           Selecionar novos visíveis
         </button>
@@ -569,11 +573,14 @@ async function openSheetImportModal() {
                       <div class="sheet-row__info">
                         <div class="sheet-row__name">
                           <span>${escapeHtml(row.name)}</span>
+                          ${row.sheetStatus ? `<span class="tag">${escapeHtml(row.sheetStatus)}</span>` : ''}
+                          ${row.shift ? `<span class="tag tag--teal">${escapeHtml(row.shift)}</span>` : ''}
                           ${exists ? '<span class="tag">Já cadastrado</span>' : ''}
                         </div>
                         <div class="sheet-row__sub">
                           ${row.cpf ? `<span>CPF: ${escapeHtml(row.cpf)}</span>` : ''}
                           ${row.phone ? `<span>Tel: ${escapeHtml(row.phone)}</span>` : ''}
+                          ${row.scheduledSlot ? `<span><strong>Horário:</strong> ${escapeHtml(row.scheduledSlot)}</span>` : ''}
                           ${row.diagnosis ? `<span>${escapeHtml(row.diagnosis)}</span>` : ''}
                         </div>
                       </div>
@@ -604,6 +611,23 @@ async function openSheetImportModal() {
     });
 
     document.getElementById('btn-cancel-sheet')?.addEventListener('click', closeModal);
+
+    document.getElementById('btn-auto-allocate-sheet')?.addEventListener('click', async () => {
+      const btn = document.getElementById('btn-auto-allocate-sheet');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await service.autoAllocateSheetSchedule();
+        showToast(
+          `Agenda atualizada: ${res.allocatedCount} alocado(s), ${res.freedCount} vaga(s) liberada(s)${
+            res.waitlistedCount ? `, ${res.waitlistedCount} em fila de espera` : ''
+          }.`
+        );
+        await openSheetImportModal();
+      } catch (err) {
+        showToast(err?.message || 'Erro ao alocar horários na planilha.', 'error');
+        if (btn) btn.disabled = false;
+      }
+    });
 
     document.getElementById('btn-select-visible-new')?.addEventListener('click', () => {
       for (const item of filtered) {

@@ -122,3 +122,241 @@ export async function fetchPatientsFromGoogleSheet({ accessToken, spreadsheetId,
   const data = await res.json();
   return parseSheetRowsToPatients(data.values || []);
 }
+
+/**
+ * Lógica pura de alocação automática de pacientes nas agendas Manhã e Tarde.
+ * - Remove das agendas quem está com Status "Finalizado" ou "Fila de espera".
+ * - Aloca quem está "Em atendimento" com Turno "Manhã" ou "Tarde" no primeiro horário livre (5 vagas/horário).
+ */
+export function computeAutoSchedulePlan({ cadastroValues = [], manhaValues = [], tardeValues = [] }) {
+  const cadastro = cadastroValues.map((r) => [...r]);
+  const manha = manhaValues.map((r) => [...r]);
+  const tarde = tardeValues.map((r) => [...r]);
+
+  const COL_NOME = 1;    // B
+  const COL_STATUS = 8;  // I
+  const COL_TURNO = 9;   // J
+  const COL_HORARIO = 12; // M
+
+  const norm = (v) => String(v ?? '').trim();
+  const normLower = (v) => norm(v).toLowerCase();
+
+  // Mapeia status e turno desejados por nome
+  const desiredByName = new Map();
+  for (let i = 1; i < cadastro.length; i += 1) {
+    const row = cadastro[i];
+    const name = norm(row[COL_NOME]);
+    if (!name) continue;
+    desiredByName.set(normLower(name), {
+      rowIndex: i,
+      name,
+      status: norm(row[COL_STATUS]),
+      turno: norm(row[COL_TURNO]),
+    });
+  }
+
+  let freedCount = 0;
+  let allocatedCount = 0;
+  let waitlistedCount = 0;
+
+  const alreadyInShift = new Map(); // nameLower -> { shift, slotText }
+
+  const cleanAgenda = (grid, shiftName, firstVagaCol) => {
+    for (let r = 2; r < grid.length; r += 1) {
+      const row = grid[r];
+      const horario = norm(row[0]);
+      if (!horario) continue;
+      const dias = shiftName === 'Manhã' ? 'Seg a Sex' : norm(row[1]);
+      for (let c = firstVagaCol; c < firstVagaCol + 5; c += 1) {
+        const occupant = norm(row[c]);
+        if (!occupant) continue;
+        const info = desiredByName.get(normLower(occupant));
+        const keep =
+          info &&
+          info.status === 'Em atendimento' &&
+          info.turno === shiftName;
+        if (!keep) {
+          row[c] = '';
+          freedCount += 1;
+        } else {
+          alreadyInShift.set(normLower(occupant), {
+            shift: shiftName,
+            slotText: `${shiftName} · ${horario}${dias ? ` (${dias})` : ''}`,
+          });
+        }
+      }
+    }
+  };
+
+  cleanAgenda(manha, 'Manhã', 1); // B..F
+  cleanAgenda(tarde, 'Tarde', 2); // C..G
+
+  const allocateInAgenda = (grid, shiftName, firstVagaCol, patientName) => {
+    for (let r = 2; r < grid.length; r += 1) {
+      const row = grid[r];
+      const horario = norm(row[0]);
+      if (!horario) continue;
+      const dias = shiftName === 'Manhã' ? 'Seg a Sex' : norm(row[1]);
+      for (let c = firstVagaCol; c < firstVagaCol + 5; c += 1) {
+        while (row.length <= c) row.push('');
+        if (!norm(row[c])) {
+          row[c] = patientName;
+          return `${shiftName} · ${horario}${dias ? ` (${dias})` : ''}`;
+        }
+      }
+    }
+    return null;
+  };
+
+  for (let i = 1; i < cadastro.length; i += 1) {
+    const row = cadastro[i];
+    const name = norm(row[COL_NOME]);
+    if (!name) continue;
+    while (row.length <= COL_HORARIO) row.push('');
+
+    const status = norm(row[COL_STATUS]);
+    const turno = norm(row[COL_TURNO]);
+
+    if (status === 'Finalizado') {
+      row[COL_HORARIO] = 'Finalizado';
+      continue;
+    }
+    if (status === 'Fila de espera') {
+      row[COL_HORARIO] = 'Fila de espera';
+      continue;
+    }
+    if (status === 'Em atendimento' && (turno === 'Manhã' || turno === 'Tarde')) {
+      const existing = alreadyInShift.get(normLower(name));
+      if (existing) {
+        row[COL_HORARIO] = existing.slotText;
+        continue;
+      }
+      const isManha = turno === 'Manhã';
+      const slot = allocateInAgenda(
+        isManha ? manha : tarde,
+        turno,
+        isManha ? 1 : 2,
+        name
+      );
+      if (slot) {
+        row[COL_HORARIO] = slot;
+        allocatedCount += 1;
+      } else {
+        row[COL_STATUS] = 'Fila de espera';
+        row[COL_HORARIO] = `Sem vaga (${turno})`;
+        waitlistedCount += 1;
+      }
+    }
+  }
+
+  // Extrai apenas os blocos editáveis (Cadastro I:M, Manhã B3:F11, Tarde C3:G9)
+  const cadastroUpdates = cadastro.slice(1).map((r) => [
+    norm(r[COL_STATUS]),
+    norm(r[COL_TURNO]),
+    norm(r[10]),
+    norm(r[11]),
+    norm(r[COL_HORARIO]),
+  ]);
+
+  const manhaVagas = manha.slice(2).map((r) => [1, 2, 3, 4, 5].map((c) => norm(r[c])));
+  const tardeVagas = tarde.slice(2).map((r) => [2, 3, 4, 5, 6].map((c) => norm(r[c])));
+
+  return {
+    allocatedCount,
+    freedCount,
+    waitlistedCount,
+    cadastroUpdates,
+    manhaVagas,
+    tardeVagas,
+  };
+}
+
+export async function autoAllocateScheduleInGoogleSheet({ accessToken, spreadsheetId }) {
+  if (!accessToken) {
+    const err = new Error('Sessão Google sem permissão de edição da planilha.');
+    err.code = 'SHEETS_NO_TOKEN';
+    throw err;
+  }
+
+  const ranges = [
+    "'Cadastro de Pacientes'!A1:M1000",
+    "'Agenda Manhã'!A1:I15",
+    "'Agenda Tarde'!A1:J15",
+  ];
+  const query = ranges.map((r) => `ranges=${encodeURIComponent(r)}`).join('&');
+  const getUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
+    spreadsheetId
+  )}/values:batchGet?${query}`;
+
+  const getRes = await fetch(getUrl, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (getRes.status === 401) {
+    const err = new Error('Token Google expirado.');
+    err.code = 'SHEETS_TOKEN_EXPIRED';
+    throw err;
+  }
+  if (!getRes.ok) {
+    throw new Error(`Erro ao ler agendas da planilha (HTTP ${getRes.status}).`);
+  }
+
+  const getData = await getRes.json();
+  const valueRanges = getData.valueRanges || [];
+  const plan = computeAutoSchedulePlan({
+    cadastroValues: valueRanges[0]?.values || [],
+    manhaValues: valueRanges[1]?.values || [],
+    tardeValues: valueRanges[2]?.values || [],
+  });
+
+  const dataToUpdate = [];
+  if (plan.cadastroUpdates.length > 0) {
+    dataToUpdate.push({
+      range: `'Cadastro de Pacientes'!I2:M${1 + plan.cadastroUpdates.length}`,
+      values: plan.cadastroUpdates,
+    });
+  }
+  if (plan.manhaVagas.length > 0) {
+    dataToUpdate.push({
+      range: `'Agenda Manhã'!B3:F${2 + plan.manhaVagas.length}`,
+      values: plan.manhaVagas,
+    });
+  }
+  if (plan.tardeVagas.length > 0) {
+    dataToUpdate.push({
+      range: `'Agenda Tarde'!C3:G${2 + plan.tardeVagas.length}`,
+      values: plan.tardeVagas,
+    });
+  }
+
+  if (dataToUpdate.length > 0) {
+    const postUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
+      spreadsheetId
+    )}/values:batchUpdate`;
+    const postRes = await fetch(postUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        valueInputOption: 'USER_ENTERED',
+        data: dataToUpdate,
+      }),
+    });
+    if (postRes.status === 401) {
+      const err = new Error('Token Google expirado.');
+      err.code = 'SHEETS_TOKEN_EXPIRED';
+      throw err;
+    }
+    if (postRes.status === 403) {
+      throw new Error(
+        'Sem permissão para gravar na planilha. Verifique se você está com acesso de Editor na planilha "Pacientes_FisioOrto" e autorize novamente.'
+      );
+    }
+    if (!postRes.ok) {
+      throw new Error(`Erro ao gravar horários na planilha (HTTP ${postRes.status}).`);
+    }
+  }
+
+  return plan;
+}
