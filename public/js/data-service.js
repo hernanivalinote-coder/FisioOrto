@@ -7,6 +7,7 @@
 import {
   FIREBASE_CONFIG,
   INITIAL_ADMIN_EMAIL,
+  INITIAL_ADMIN_PROFILE,
   PATIENTS_SHEET_CONFIG,
   isFirebaseConfigured,
 } from './firebase-config.js';
@@ -36,14 +37,14 @@ function createInitialDemoData() {
     currentUser: {
       uid: demoUid,
       email: adminEmail,
-      displayName: 'Dr(a). Hernani Valinote',
+      displayName: INITIAL_ADMIN_PROFILE.name,
       photoURL: '',
     },
     authorizedUsers: [
       {
         email: adminEmail,
-        name: 'Dr(a). Hernani Valinote',
-        crefito: 'CREFITO-3 000000-F',
+        name: INITIAL_ADMIN_PROFILE.name,
+        crefito: INITIAL_ADMIN_PROFILE.crefito,
         role: 'admin',
         active: true,
         addedBy: adminEmail,
@@ -693,8 +694,8 @@ class FirebaseDataService {
           if (isRoot) {
             const rootProfile = {
               email,
-              name: user.displayName || 'Administrador',
-              crefito: '',
+              name: INITIAL_ADMIN_PROFILE.name,
+              crefito: INITIAL_ADMIN_PROFILE.crefito,
               role: 'admin',
               active: true,
               addedBy: email,
@@ -718,13 +719,31 @@ class FirebaseDataService {
           return;
         }
 
+        let resolvedName = data.name || user.displayName || email;
+        let resolvedCrefito = data.crefito || '';
+
+        // Garante que o perfil do administrador principal já receba Nome e CREFITO configurados
+        if (isRoot && !resolvedCrefito) {
+          resolvedName = INITIAL_ADMIN_PROFILE.name;
+          resolvedCrefito = INITIAL_ADMIN_PROFILE.crefito;
+          try {
+            await this.fbStore.updateDoc(ref, {
+              name: resolvedName,
+              crefito: resolvedCrefito,
+            });
+          } catch {
+            // Mantém os dados em memória mesmo se falhar a atualização silenciosa
+          }
+        }
+
         onAuthChange({
           status: 'authorized',
           user,
           profile: {
             ...data,
             email,
-            name: data.name || user.displayName || email,
+            name: resolvedName,
+            crefito: resolvedCrefito,
             role: isRoot ? 'admin' : data.role || 'profissional',
           },
         });

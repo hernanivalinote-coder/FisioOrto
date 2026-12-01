@@ -11,6 +11,10 @@
  * para você testar todas as telas, ícones e PDFs sem configurar nada ainda.
  */
 export const INITIAL_ADMIN_EMAIL = 'hernanivalinote@gmail.com';
+export const INITIAL_ADMIN_PROFILE = {
+  name: 'Hernani Camilo Valinote',
+  crefito: 'CREFITO 19: 81686-F',
+};
 
 export const FIREBASE_CONFIG = {
    apiKey: "AIzaSyBzaHIgiDWOuo5_OdfUrto4CCzK3_T4UhA",
