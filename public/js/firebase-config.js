@@ -13,12 +13,12 @@
 export const INITIAL_ADMIN_EMAIL = 'hernanivalinote@gmail.com';
 
 export const FIREBASE_CONFIG = {
-  apiKey: 'COLE_AQUI_SUA_API_KEY',
-  authDomain: 'COLE_AQUI_SEU_AUTH_DOMAIN',
-  projectId: 'COLE_AQUI_SEU_PROJECT_ID',
-  storageBucket: 'COLE_AQUI_SEU_STORAGE_BUCKET',
-  messagingSenderId: 'COLE_AQUI_SEU_MESSAGING_SENDER_ID',
-  appId: 'COLE_AQUI_SEU_APP_ID',
+   apiKey: "AIzaSyBzaHIgiDWOuo5_OdfUrto4CCzK3_T4UhA",
+  authDomain: "fisioorto-ef1a5.firebaseapp.com",
+  projectId: "fisioorto-ef1a5",
+  storageBucket: "fisioorto-ef1a5.firebasestorage.app",
+  messagingSenderId: "645564071552",
+  appId: "1:645564071552:web:d25ca1aeb28e2623d2b065"
 };
 
 export function isFirebaseConfigured() {
