@@ -1,0 +1,84 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // E-mail do administrador inicial (sempre mantém acesso administrativo)
+    function rootAdminEmail() {
+      return 'hernanivalinote@gmail.com';
+    }
+
+    function isSignedIn() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
+    }
+
+    function userEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isRootAdmin() {
+      return isSignedIn() && userEmail() == rootAdminEmail();
+    }
+
+    function userDocPath() {
+      return /databases/$(database)/documents/authorized_users/$(userEmail());
+    }
+
+    function isAuthorized() {
+      return isRootAdmin() || (
+        isSignedIn()
+        && exists(userDocPath())
+        && get(userDocPath()).data.active == true
+      );
+    }
+
+    function isAdmin() {
+      return isRootAdmin() || (
+        isSignedIn()
+        && exists(userDocPath())
+        && get(userDocPath()).data.active == true
+        && get(userDocPath()).data.role == 'admin'
+      );
+    }
+
+    // Lista de profissionais autorizados por Gmail
+    match /authorized_users/{emailDoc} {
+      // Usuário pode ler o próprio cadastro; admin pode ler todos
+      allow get: if isSignedIn() && (userEmail() == emailDoc || isAdmin());
+      allow list: if isAdmin();
+
+      // Apenas administradores podem adicionar ou excluir profissionais
+      allow create, delete: if isAdmin();
+
+      // Admin pode alterar tudo; profissional pode atualizar apenas próprio nome/CREFITO
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && userEmail() == emailDoc
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.active == resource.data.active
+      );
+    }
+
+    // Pacientes — isolamento individual estrito por profissional (ownerUid)
+    match /patients/{patientId} {
+      allow read: if isAuthorized() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isAuthorized() && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if isAuthorized()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == request.auth.uid;
+      allow delete: if isAuthorized() && resource.data.ownerUid == request.auth.uid;
+
+      // Subcoleção de evoluções — também isolada por ownerUid (zero leituras extras nas regras)
+      match /evolutions/{evolutionId} {
+        allow read: if isAuthorized() && resource.data.ownerUid == request.auth.uid;
+        allow create: if isAuthorized() && request.resource.data.ownerUid == request.auth.uid;
+        allow update: if isAuthorized()
+          && resource.data.ownerUid == request.auth.uid
+          && request.resource.data.ownerUid == request.auth.uid;
+        allow delete: if isAuthorized() && resource.data.ownerUid == request.auth.uid;
+      }
+    }
+  }
+}

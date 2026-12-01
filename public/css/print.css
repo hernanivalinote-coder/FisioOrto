@@ -1,0 +1,474 @@
+/* ==========================================================================
+   Folha de Impressão / Salvar como PDF — Padrão Oficial ACB (Formato A4)
+   ========================================================================== */
+
+@page {
+  size: A4;
+  margin: 10mm;
+}
+
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 10pt !important;
+  }
+
+  #app-shell,
+  #modal-root,
+  #toast-root {
+    display: none !important;
+  }
+
+  #print-area {
+    display: block !important;
+  }
+
+  .acb-sheet {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: #0f172a;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 274mm;
+  }
+
+  .acb-page-break {
+    page-break-before: always;
+    break-before: page;
+  }
+
+  .acb-sheet__body {
+    flex: 1;
+  }
+
+  /* Cabeçalho oficial ACB */
+  .acb-header {
+    display: grid;
+    grid-template-columns: 34mm 1fr;
+    align-items: center;
+    border: 1.5px solid #1e293b;
+  }
+
+  .acb-header__logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-right: 1.5px solid #1e293b;
+    padding: 4px 6px;
+    height: 100%;
+  }
+
+  .acb-logo-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 44px;
+    width: 118px;
+  }
+
+  .acb-logo-box img {
+    max-height: 100%;
+    max-width: 100%;
+    object-fit: contain;
+  }
+
+  .acb-logo-fallback {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 8px;
+    color: #475569;
+  }
+
+  .acb-header__title {
+    padding: 6px 10px;
+    text-align: center;
+  }
+
+  .acb-header__org {
+    margin: 0;
+    font-size: 8.5pt;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: #475569;
+    text-transform: uppercase;
+  }
+
+  .acb-header__doc {
+    margin: 2px 0 0;
+    font-size: 11pt;
+    font-weight: 800;
+    color: #020617;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+
+  .acb-header__sub {
+    margin: 2px 0 0;
+    font-size: 8pt;
+    color: #64748b;
+  }
+
+  /* Caixas estruturadas ACB */
+  .acb-box {
+    margin-top: 6px;
+    border: 1.25px solid #1e293b;
+    font-size: 8.4pt;
+    page-break-inside: avoid;
+  }
+
+  .acb-box__title {
+    border-bottom: 1.25px solid #1e293b;
+    background: #f1f5f9;
+    padding: 3px 7px;
+    font-size: 8.2pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #0f172a;
+  }
+
+  .acb-box__pad {
+    padding: 5px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .acb-grid {
+    display: grid;
+  }
+
+  .acb-grid--12 {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .acb-grid--2-gap {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding-top: 2px;
+  }
+
+  .acb-col-4 { grid-column: span 4 / span 4; }
+  .acb-col-5 { grid-column: span 5 / span 5; }
+  .acb-col-7 { grid-column: span 7 / span 7; }
+  .acb-col-8 { grid-column: span 8 / span 8; }
+  .acb-col-12 { grid-column: span 12 / span 12; }
+
+  .acb-row-border {
+    border-bottom: 1px solid #cbd5e1;
+  }
+
+  .acb-cell {
+    padding: 4px 7px;
+  }
+
+  .acb-cell--border-r {
+    border-right: 1px solid #cbd5e1;
+  }
+
+  .acb-upper { text-transform: uppercase; }
+  .acb-bold { font-weight: 700; }
+  .acb-semi { font-weight: 600; }
+  .acb-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .acb-hint { font-weight: 400; color: #475569; }
+  .acb-indent { padding-left: 8px; }
+
+  .acb-inline-field {
+    display: flex;
+    align-items: flex-end;
+    gap: 5px;
+  }
+
+  .acb-inline-field > strong,
+  .acb-inline-field > .acb-semi {
+    flex-shrink: 0;
+  }
+
+  .acb-line {
+    flex: 1;
+    border-bottom: 1px solid #64748b;
+    min-height: 12px;
+    margin-bottom: 1px;
+  }
+
+  .acb-value {
+    flex: 1;
+    border-bottom: 1px solid #cbd5e1;
+    color: #0f172a;
+    padding-bottom: 1px;
+  }
+
+  .acb-block-field p {
+    margin: 0 0 2px;
+  }
+
+  .acb-ruled-lines div {
+    height: 16px;
+    border-bottom: 1px solid #94a3b8;
+  }
+
+  .acb-text-box {
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    padding: 4px 6px;
+    border-radius: 3px;
+    line-height: 1.35;
+  }
+
+  .acb-pain-box {
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    border-radius: 3px;
+    padding: 5px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .acb-pain-box__title {
+    margin: 0;
+    font-size: 8pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #1e293b;
+  }
+
+  .acb-checks-row,
+  .acb-eva-row {
+    margin: 0;
+    line-height: 1.35;
+  }
+
+  .acb-check {
+    display: inline-block;
+    margin-right: 8px;
+  }
+
+  .acb-table-title {
+    margin: 0 0 2px;
+    font-size: 8.2pt;
+    font-weight: 700;
+    color: #1e293b;
+  }
+
+  .acb-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8pt;
+  }
+
+  .acb-table th,
+  .acb-table td {
+    border: 1px solid #475569;
+    padding: 3px 5px;
+    height: 17px;
+  }
+
+  .acb-table th {
+    background: #f1f5f9;
+    font-weight: 700;
+    text-align: left;
+  }
+
+  /* KPIs para Evolução e Alta */
+  .acb-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    padding: 6px 7px;
+  }
+
+  .acb-kpi {
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 6px 8px;
+    text-align: center;
+    background: #f8fafc;
+  }
+
+  .acb-kpi span {
+    display: block;
+    font-size: 7.5pt;
+    color: #475569;
+    margin-bottom: 2px;
+  }
+
+  .acb-kpi strong {
+    font-size: 11pt;
+    color: #0f172a;
+  }
+
+  /* Badges e parágrafos de síntese */
+  .print-field {
+    margin-bottom: 8px;
+  }
+
+  .print-field h3 {
+    font-size: 8.5pt;
+    font-weight: 700;
+    color: #334155;
+    margin: 0 0 4px;
+  }
+
+  .print-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .print-badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #f0fdfa;
+    border: 1px solid #99f6e4;
+    color: #115e59;
+    font-size: 8pt;
+    font-weight: 600;
+  }
+
+  .print-paragraph {
+    margin: 0;
+    font-size: 8.8pt;
+    line-height: 1.4;
+    color: #1e293b;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    padding: 6px 8px;
+  }
+
+  .print-muted {
+    font-size: 8.5pt;
+    color: #64748b;
+  }
+
+  /* Rodapé com assinatura */
+  .acb-footer {
+    margin-top: 10px;
+    padding-top: 4px;
+  }
+
+  .acb-signature-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .acb-signature-line {
+    width: 62%;
+    border-bottom: 1.25px solid #1e293b;
+  }
+
+  .acb-signature-label {
+    margin: 3px 0 0;
+    font-size: 8.5pt;
+    font-weight: 600;
+    color: #1e293b;
+  }
+
+  .acb-signature-prof {
+    margin: 1px 0 0;
+    font-size: 8pt;
+    color: #475569;
+  }
+
+  /* Página 2 — Termo de Adesão */
+  .acb-term-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 2px solid #1e293b;
+    padding-bottom: 7px;
+  }
+
+  .acb-term-header__text {
+    flex: 1;
+    text-align: center;
+  }
+
+  .acb-term-header__text h2 {
+    margin: 2px 0 0;
+    font-size: 11pt;
+    font-weight: 800;
+    color: #020617;
+  }
+
+  .acb-term-clauses {
+    margin-top: 8px;
+    font-size: 8.5pt;
+    line-height: 1.35;
+    text-align: justify;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .acb-term-clauses p {
+    margin: 0;
+  }
+
+  .acb-term-clauses ul {
+    margin: 2px 0 0;
+    padding-left: 18px;
+  }
+
+  .acb-term-clauses li {
+    margin-bottom: 1.5px;
+  }
+
+  .acb-term-sign-row {
+    margin: 12px 0 0;
+    font-size: 8.8pt;
+  }
+
+  .acb-inline-sign {
+    display: inline-block;
+    width: 68%;
+    border-bottom: 1px solid #1e293b;
+  }
+
+  .acb-image-auth {
+    margin-top: 10px;
+    border-top: 1px solid #cbd5e1;
+    padding-top: 8px;
+    font-size: 8.5pt;
+    line-height: 1.38;
+    text-align: justify;
+  }
+
+  .acb-image-auth h3 {
+    margin: 0 0 4px;
+    font-size: 9.5pt;
+    font-weight: 800;
+  }
+
+  .acb-image-auth p {
+    margin: 0 0 4px;
+  }
+
+  .acb-inline-fill {
+    display: inline-block;
+    border-bottom: 1px solid #1e293b;
+  }
+
+  .acb-inline-fill--lg { width: 170px; }
+  .acb-inline-fill--md { width: 110px; }
+
+  .acb-term-footer {
+    margin-top: 10px;
+    font-size: 9pt;
+  }
+
+  .acb-term-footer p {
+    margin: 0 0 12px;
+  }
+}
