@@ -40,6 +40,11 @@ export function parseSheetRowsToPatients(values = []) {
   const idxPhone = findCol(['contato', 'telefone', 'whatsapp', 'celular']);
   const idxProfession = findCol(['profissao', 'ocupacao']);
   const idxDiag = findCol(['patologia', 'diagnostico', 'queixa']);
+  const idxStatus = findCol(['status']);
+  const idxTurno = findCol(['turno']);
+  const idxSessEnc = findCol(['sessoes encaminhadas', 'encaminhadas']);
+  const idxSessReal = findCol(['sessoes realizadas', 'realizadas']);
+  const idxHorario = findCol(['horario agendado', 'horario']);
 
   if (idxName === -1) {
     throw new Error('Coluna "Nome do Paciente" não encontrada na planilha.');
@@ -69,6 +74,11 @@ export function parseSheetRowsToPatients(values = []) {
       phone: rawPhone,
       profession: rawProf,
       diagnosis: rawDiag,
+      sheetStatus: idxStatus !== -1 ? String(row[idxStatus] ?? '').trim() : '',
+      shift: idxTurno !== -1 ? String(row[idxTurno] ?? '').trim() : '',
+      plannedSessions: idxSessEnc !== -1 ? String(row[idxSessEnc] ?? '').trim() : '',
+      completedSessions: idxSessReal !== -1 ? String(row[idxSessReal] ?? '').trim() : '',
+      scheduledSlot: idxHorario !== -1 ? String(row[idxHorario] ?? '').trim() : '',
     });
   }
 
