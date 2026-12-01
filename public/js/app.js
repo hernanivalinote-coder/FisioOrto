@@ -1977,6 +1977,20 @@ async function bootstrap() {
 
     if (auth.status === 'authorized') {
       await refreshPatients();
+      if (service.mode === 'firebase' && service.hasGoogleSheetToken?.()) {
+        try {
+          const sheetRows = await service.fetchSheetPatients({ silent: true });
+          if (Array.isArray(sheetRows) && sheetRows.length > 0) {
+            const { createdCount } = await service.importPatientsFromSheet(sheetRows);
+            if (createdCount > 0) {
+              await refreshPatients();
+              showToast(`${createdCount} novo(s) paciente(s) puxado(s) automaticamente da Planilha ACB!`);
+            }
+          }
+        } catch {
+          // Sincronização silenciosa; o botão "Puxar da Planilha ACB" continua disponível manualmente
+        }
+      }
       if (auth.profile?.role === 'admin') {
         await refreshTeam();
       }

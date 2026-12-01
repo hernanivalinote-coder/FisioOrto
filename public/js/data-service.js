@@ -722,8 +722,13 @@ class FirebaseDataService {
         let resolvedName = data.name || user.displayName || email;
         let resolvedCrefito = data.crefito || '';
 
-        // Garante que o perfil do administrador principal já receba Nome e CREFITO configurados
-        if (isRoot && !resolvedCrefito) {
+        // Garante que o perfil do administrador principal receba Nome e CREFITO configurados
+        if (
+          isRoot &&
+          !data.profileCustomized &&
+          (resolvedName !== INITIAL_ADMIN_PROFILE.name ||
+            resolvedCrefito !== INITIAL_ADMIN_PROFILE.crefito)
+        ) {
           resolvedName = INITIAL_ADMIN_PROFILE.name;
           resolvedCrefito = INITIAL_ADMIN_PROFILE.crefito;
           try {
@@ -752,6 +757,10 @@ class FirebaseDataService {
         onAuthChange({ status: 'error', user, profile: null, error: err });
       }
     });
+  }
+
+  hasGoogleSheetToken() {
+    return Boolean(this.googleAccessToken);
   }
 
   async signInWithGoogle() {
@@ -790,8 +799,9 @@ class FirebaseDataService {
     return cred.accessToken;
   }
 
-  async fetchSheetPatients() {
+  async fetchSheetPatients({ silent = false } = {}) {
     if (!this.googleAccessToken) {
+      if (silent) return null;
       await this.authorizeGoogleSheets();
     }
     try {
@@ -802,6 +812,7 @@ class FirebaseDataService {
       });
     } catch (err) {
       if (err?.code === 'SHEETS_TOKEN_EXPIRED' || err?.code === 'SHEETS_NO_TOKEN') {
+        if (silent) return null;
         const token = await this.authorizeGoogleSheets();
         return fetchPatientsFromGoogleSheet({
           accessToken: token,
@@ -809,27 +820,7 @@ class FirebaseDataService {
           range: PATIENTS_SHEET_CONFIG.range,
         });
       }
-      throw err;
-    }
-  }
-
-  async autoAllocateSheetSchedule() {
-    if (!this.googleAccessToken) {
-      await this.authorizeGoogleSheets();
-    }
-    try {
-      return await autoAllocateScheduleInGoogleSheet({
-        accessToken: this.googleAccessToken,
-        spreadsheetId: PATIENTS_SHEET_CONFIG.spreadsheetId,
-      });
-    } catch (err) {
-      if (err?.code === 'SHEETS_TOKEN_EXPIRED' || err?.code === 'SHEETS_NO_TOKEN') {
-        const token = await this.authorizeGoogleSheets();
-        return autoAllocateScheduleInGoogleSheet({
-          accessToken: token,
-          spreadsheetId: PATIENTS_SHEET_CONFIG.spreadsheetId,
-        });
-      }
+      if (silent) return null;
       throw err;
     }
   }
@@ -873,6 +864,7 @@ class FirebaseDataService {
     await updateDoc(doc(this.db, 'authorized_users', email), {
       name: name.trim(),
       crefito: crefito.trim(),
+      profileCustomized: true,
     });
   }
 
