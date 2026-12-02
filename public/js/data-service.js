@@ -45,6 +45,10 @@ function createInitialDemoData() {
         email: adminEmail,
         name: INITIAL_ADMIN_PROFILE.name,
         crefito: INITIAL_ADMIN_PROFILE.crefito,
+        specialtyTitle: INITIAL_ADMIN_PROFILE.specialtyTitle,
+        showStamp: true,
+        signatureDataUrl: '',
+        stampDataUrl: '',
         role: 'admin',
         active: true,
         addedBy: adminEmail,
@@ -382,12 +386,23 @@ class DemoDataService {
     this._emitAuth();
   }
 
-  async updateOwnProfile({ name, crefito }) {
+  async updateOwnProfile({
+    name,
+    crefito,
+    specialtyTitle = 'Fisioterapeuta',
+    showStamp = true,
+    signatureDataUrl = '',
+    stampDataUrl = '',
+  }) {
     const email = normalizeEmail(this.store.currentUser.email);
     const record = this.store.authorizedUsers.find((u) => u.email === email);
     if (record) {
       record.name = name.trim();
       record.crefito = crefito.trim();
+      record.specialtyTitle = (specialtyTitle || 'Fisioterapeuta').trim();
+      record.showStamp = Boolean(showStamp);
+      record.signatureDataUrl = signatureDataUrl || '';
+      record.stampDataUrl = stampDataUrl || '';
     }
     this.store.currentUser.displayName = name.trim();
     this._save();
@@ -696,6 +711,10 @@ class FirebaseDataService {
               email,
               name: INITIAL_ADMIN_PROFILE.name,
               crefito: INITIAL_ADMIN_PROFILE.crefito,
+              specialtyTitle: INITIAL_ADMIN_PROFILE.specialtyTitle,
+              showStamp: true,
+              signatureDataUrl: '',
+              stampDataUrl: '',
               role: 'admin',
               active: true,
               addedBy: email,
@@ -721,6 +740,7 @@ class FirebaseDataService {
 
         let resolvedName = data.name || user.displayName || email;
         let resolvedCrefito = data.crefito || '';
+        let resolvedSpecialty = data.specialtyTitle || (isRoot ? INITIAL_ADMIN_PROFILE.specialtyTitle : 'Fisioterapeuta');
 
         // Garante que o perfil do administrador principal receba Nome e CREFITO configurados
         if (
@@ -731,10 +751,13 @@ class FirebaseDataService {
         ) {
           resolvedName = INITIAL_ADMIN_PROFILE.name;
           resolvedCrefito = INITIAL_ADMIN_PROFILE.crefito;
+          resolvedSpecialty = INITIAL_ADMIN_PROFILE.specialtyTitle;
           try {
             await this.fbStore.updateDoc(ref, {
               name: resolvedName,
               crefito: resolvedCrefito,
+              specialtyTitle: resolvedSpecialty,
+              showStamp: data.showStamp !== false,
             });
           } catch {
             // Mantém os dados em memória mesmo se falhar a atualização silenciosa
@@ -749,6 +772,10 @@ class FirebaseDataService {
             email,
             name: resolvedName,
             crefito: resolvedCrefito,
+            specialtyTitle: resolvedSpecialty,
+            showStamp: data.showStamp !== false,
+            signatureDataUrl: data.signatureDataUrl || '',
+            stampDataUrl: data.stampDataUrl || '',
             role: isRoot ? 'admin' : data.role || 'profissional',
           },
         });
@@ -858,12 +885,23 @@ class FirebaseDataService {
     await this.fbAuth.signOut(this.auth);
   }
 
-  async updateOwnProfile({ name, crefito }) {
+  async updateOwnProfile({
+    name,
+    crefito,
+    specialtyTitle = 'Fisioterapeuta',
+    showStamp = true,
+    signatureDataUrl = '',
+    stampDataUrl = '',
+  }) {
     const email = normalizeEmail(this.currentUser.email);
     const { doc, updateDoc } = this.fbStore;
     await updateDoc(doc(this.db, 'authorized_users', email), {
       name: name.trim(),
       crefito: crefito.trim(),
+      specialtyTitle: (specialtyTitle || 'Fisioterapeuta').trim(),
+      showStamp: Boolean(showStamp),
+      signatureDataUrl: signatureDataUrl || '',
+      stampDataUrl: stampDataUrl || '',
       profileCustomized: true,
     });
   }

@@ -351,34 +351,110 @@
     color: #64748b;
   }
 
-  /* Rodapé com assinatura */
+  /* Rodapé com assinatura digital e carimbo */
   .acb-footer {
-    margin-top: 10px;
+    margin-top: 8px;
     padding-top: 4px;
+    page-break-inside: avoid;
+  }
+
+  .acb-footer-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 20px;
+  }
+
+  .acb-footer-row--with-stamp {
+    justify-content: space-around;
   }
 
   .acb-signature-wrap {
     display: flex;
     flex-direction: column;
     align-items: center;
+    min-width: 54%;
+  }
+
+  .acb-signature-img {
+    max-height: 38px;
+    max-width: 210px;
+    object-fit: contain;
+    margin-bottom: -6px;
+    display: block;
+  }
+
+  .acb-signature-spacer {
+    height: 18px;
   }
 
   .acb-signature-line {
-    width: 62%;
+    width: 100%;
+    max-width: 260px;
     border-bottom: 1.25px solid #1e293b;
   }
 
   .acb-signature-label {
     margin: 3px 0 0;
-    font-size: 8.5pt;
+    font-size: 8.2pt;
     font-weight: 600;
     color: #1e293b;
   }
 
   .acb-signature-prof {
     margin: 1px 0 0;
-    font-size: 8pt;
+    font-size: 7.8pt;
     color: #475569;
+  }
+
+  .acb-stamp-box {
+    border: 1.5px solid #1e3a5f;
+    border-radius: 4px;
+    padding: 2px;
+    color: #1e3a5f;
+    background: #ffffff;
+    min-width: 158px;
+    max-width: 210px;
+  }
+
+  .acb-stamp-box__inner {
+    border: 0.75px dashed #1e3a5f;
+    border-radius: 2px;
+    padding: 4px 10px;
+    text-align: center;
+    line-height: 1.25;
+  }
+
+  .acb-stamp-box__name {
+    font-size: 7.8pt;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .acb-stamp-box__title {
+    font-size: 7.3pt;
+    font-weight: 600;
+    margin-top: 1px;
+  }
+
+  .acb-stamp-box__crefito {
+    font-size: 7.6pt;
+    font-weight: 700;
+    margin-top: 1px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  .acb-stamp-img-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .acb-stamp-img {
+    max-height: 54px;
+    max-width: 185px;
+    object-fit: contain;
   }
 
   /* Página 2 — Termo de Adesão */

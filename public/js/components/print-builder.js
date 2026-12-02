@@ -64,15 +64,44 @@ function renderLineOrValue(value, blank = false, minHeightClass = '') {
   return `<span class="acb-value ${minHeightClass}">${escapeHtml(String(value).trim())}</span>`;
 }
 
-function renderFooterSignature(profile, label = 'Assinatura e Carimbo do Fisioterapeuta') {
+function renderFooterSignature(
+  profile,
+  label = 'Assinatura e Carimbo do Fisioterapeuta',
+  { includeSignatureAndStamp = true } = {}
+) {
   const profName = profile?.name ? escapeHtml(profile.name) : '';
   const profCrefito = profile?.crefito ? escapeHtml(profile.crefito) : '';
+  const profTitle = escapeHtml(profile?.specialtyTitle || 'Fisioterapeuta');
+  const signatureDataUrl = includeSignatureAndStamp ? profile?.signatureDataUrl || '' : '';
+  const showStamp = includeSignatureAndStamp && profile?.showStamp !== false;
+  const stampDataUrl = showStamp ? profile?.stampDataUrl || '' : '';
+
+  const stampHtml = showStamp
+    ? stampDataUrl
+      ? `<div class="acb-stamp-img-wrap"><img src="${escapeHtml(stampDataUrl)}" alt="Carimbo profissional" class="acb-stamp-img" /></div>`
+      : `<div class="acb-stamp-box">
+          <div class="acb-stamp-box__inner">
+            <div class="acb-stamp-box__name">${profName || 'FISIOTERAPEUTA'}</div>
+            <div class="acb-stamp-box__title">${profTitle}</div>
+            ${profCrefito ? `<div class="acb-stamp-box__crefito">${profCrefito}</div>` : ''}
+          </div>
+        </div>`
+    : '';
+
   return `
     <footer class="acb-footer">
-      <div class="acb-signature-wrap">
-        <div class="acb-signature-line"></div>
-        <p class="acb-signature-label">${escapeHtml(label)}</p>
-        ${profName || profCrefito ? `<p class="acb-signature-prof">${profName}${profName && profCrefito ? ' · ' : ''}${profCrefito}</p>` : ''}
+      <div class="acb-footer-row ${stampHtml ? 'acb-footer-row--with-stamp' : ''}">
+        <div class="acb-signature-wrap">
+          ${
+            signatureDataUrl
+              ? `<img src="${escapeHtml(signatureDataUrl)}" alt="Assinatura do profissional" class="acb-signature-img" />`
+              : '<div class="acb-signature-spacer"></div>'
+          }
+          <div class="acb-signature-line"></div>
+          <p class="acb-signature-label">${escapeHtml(label)}</p>
+          ${profName || profCrefito ? `<p class="acb-signature-prof">${profName}${profName && profCrefito ? ' · ' : ''}${profCrefito}</p>` : ''}
+        </div>
+        ${stampHtml}
       </div>
     </footer>
   `;
@@ -118,6 +147,7 @@ function renderPatientBoxCompact(patient) {
 export function buildAssessmentPrintHtml(patient, profile, options = {}) {
   const blank = Boolean(options.blank);
   const guardianTerm = Boolean(options.guardianTerm);
+  const includeSignature = options.includeSignature !== false;
   const a = patient.assessment || {};
 
   const painTypesSet = new Set(blank ? [] : a.painTypes || []);
@@ -367,7 +397,9 @@ export function buildAssessmentPrintHtml(patient, profile, options = {}) {
         </section>
       </div>
 
-      ${renderFooterSignature(profile, 'Assinatura e Carimbo do Fisioterapeuta')}
+      ${renderFooterSignature(profile, 'Assinatura e Carimbo do Fisioterapeuta', {
+        includeSignatureAndStamp: includeSignature,
+      })}
     </article>
 
     <!-- PÁGINA 2: TERMO DE ADESÃO E AUTORIZAÇÃO DE USO DE IMAGEM -->

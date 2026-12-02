@@ -28,6 +28,11 @@ import {
   buildEvolutionPrintHtml,
   triggerPrintDocument,
 } from './components/print-builder.js';
+import {
+  initSignaturePadCanvas,
+  processUploadedInkImage,
+  renderDigitalStampPreviewHtml,
+} from './components/signature-pad.js';
 
 const service = createDataService();
 
@@ -1202,7 +1207,18 @@ function mountAssessmentTab(container, patient) {
         <p class="clinical-preview__text" id="assess-preview">${escapeHtml(generateAssessmentText(draft) || 'Clique nos ícones acima para montar automaticamente o resumo da avaliação.')}</p>
       </div>
 
-      <div class="acb-print-options" style="margin-top:14px;">
+      <div class="acb-print-options" style="margin-top:14px;display:flex;flex-direction:column;gap:8px;">
+        <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--text-secondary);cursor:pointer;">
+          <input type="checkbox" id="chk-include-signature" checked />
+          <span>
+            Incluir <strong>assinatura e carimbo digital</strong> no PDF
+            ${
+              !state.profile?.signatureDataUrl
+                ? ' · <button type="button" id="btn-go-profile-sign" class="link-btn">Cadastrar assinatura em Meu Perfil</button>'
+                : ''
+            }
+          </span>
+        </label>
         <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--text-secondary);cursor:pointer;">
           <input type="checkbox" id="chk-guardian-term" />
           <span>Página 2 (Termo): deixar Nome e CPF em branco para <strong>Responsável Legal</strong></span>
@@ -1314,6 +1330,16 @@ function mountAssessmentTab(container, patient) {
     }
   });
 
+  let includeSignature = true;
+
+  document.getElementById('chk-include-signature')?.addEventListener('change', (e) => {
+    includeSignature = Boolean(e.target.checked);
+  });
+
+  document.getElementById('btn-go-profile-sign')?.addEventListener('click', () => {
+    navigateTo('profile');
+  });
+
   document.getElementById('chk-guardian-term')?.addEventListener('change', (e) => {
     guardianTerm = Boolean(e.target.checked);
   });
@@ -1348,6 +1374,7 @@ function mountAssessmentTab(container, patient) {
       buildAssessmentPrintHtml(previewPatient, state.profile, {
         blank: blankMode,
         guardianTerm,
+        includeSignature,
       }),
       `Avaliacao_ACB_${patient.name.replace(/\s+/g, '_')}`
     );
@@ -1718,35 +1745,140 @@ function mountDischargeTab(container, patient, progress) {
    ========================================================================== */
 
 function renderProfileView() {
+  const draft = {
+    name: state.profile?.name || '',
+    crefito: state.profile?.crefito || '',
+    specialtyTitle: state.profile?.specialtyTitle || 'Fisioterapeuta · Ortopedia',
+    showStamp: state.profile?.showStamp !== false,
+    signatureDataUrl: state.profile?.signatureDataUrl || '',
+    stampDataUrl: state.profile?.stampDataUrl || '',
+  };
+
+  const renderFooterPreviewInner = () => `
+    <div class="signature-live-preview__row">
+      <div class="signature-live-preview__sig">
+        ${
+          draft.signatureDataUrl
+            ? `<img src="${escapeHtml(draft.signatureDataUrl)}" alt="Prévia da assinatura" class="signature-live-preview__img" />`
+            : '<div class="signature-live-preview__placeholder">Desenhe ou envie sua assinatura abaixo</div>'
+        }
+        <div class="signature-live-preview__line"></div>
+        <div class="signature-live-preview__label">Assinatura e Carimbo do Fisioterapeuta</div>
+        <div class="signature-live-preview__prof">
+          ${escapeHtml(draft.name || 'Profissional')}${draft.crefito ? ` · ${escapeHtml(draft.crefito)}` : ''}
+        </div>
+      </div>
+      ${
+        draft.showStamp
+          ? renderDigitalStampPreviewHtml({
+              name: draft.name,
+              specialtyTitle: draft.specialtyTitle,
+              crefito: draft.crefito,
+              stampDataUrl: draft.stampDataUrl,
+            })
+          : ''
+      }
+    </div>
+  `;
+
   const html = `
-    <section style="max-width:620px;margin:0 auto;">
+    <section style="max-width:740px;margin:0 auto;">
       <div class="page-header">
         <div>
-          <h1>Meu Perfil Profissional</h1>
-          <div class="page-header__sub">Estes dados aparecem no cabeçalho e na assinatura dos PDFs gerados</div>
+          <h1>Meu Perfil, Assinatura e Carimbo</h1>
+          <div class="page-header__sub">Estes dados, sua assinatura e seu carimbo saem automaticamente nas fichas em PDF</div>
         </div>
       </div>
 
       <div class="card">
         <form id="profile-form" class="form-grid">
-          <label class="field">
-            <span class="field__label">Gmail conectado</span>
-            <input type="email" class="input" disabled value="${escapeHtml(state.user?.email || '')}" />
-          </label>
-          <label class="field">
-            <span class="field__label">Nome profissional *</span>
-            <input type="text" name="name" class="input" required placeholder="Ex: Dr. Hernani Valinote" value="${escapeHtml(state.profile?.name || '')}" />
-          </label>
-          <label class="field">
-            <span class="field__label">CREFITO / Registro Profissional</span>
-            <input type="text" name="crefito" class="input" placeholder="Ex: CREFITO-3 123456-F" value="${escapeHtml(state.profile?.crefito || '')}" />
-          </label>
+          <div class="form-grid form-grid--2">
+            <label class="field">
+              <span class="field__label">Gmail conectado</span>
+              <input type="email" class="input" disabled value="${escapeHtml(state.user?.email || '')}" />
+            </label>
+            <label class="field">
+              <span class="field__label">Nome profissional *</span>
+              <input type="text" id="prof-name" name="name" class="input" required placeholder="Ex: Hernani Camilo Valinote" value="${escapeHtml(draft.name)}" />
+            </label>
+          </div>
+
+          <div class="form-grid form-grid--2">
+            <label class="field">
+              <span class="field__label">CREFITO / Registro Profissional</span>
+              <input type="text" id="prof-crefito" name="crefito" class="input" placeholder="Ex: CREFITO 19: 81686-F" value="${escapeHtml(draft.crefito)}" />
+            </label>
+            <label class="field">
+              <span class="field__label">Cargo / Título no Carimbo</span>
+              <input type="text" id="prof-title" name="specialtyTitle" class="input" placeholder="Ex: Fisioterapeuta · Ortopedia" value="${escapeHtml(draft.specialtyTitle)}" />
+            </label>
+          </div>
+
+          <hr class="divider" />
+
+          <div>
+            <div class="section-heading" style="margin-bottom:8px;">
+              <div>
+                <h2 style="font-size:16px;">Assinatura Digital</h2>
+                <p>Assine abaixo com o mouse ou dedo (no celular/tablet), ou envie uma foto da sua assinatura em papel branco</p>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                <label class="btn btn--secondary btn--sm" style="cursor:pointer;">
+                  <span>Enviar foto da assinatura</span>
+                  <input type="file" id="input-signature-file" accept="image/png,image/jpeg,image/webp" hidden />
+                </label>
+                <button type="button" id="btn-clear-signature" class="btn btn--ghost btn--sm">Limpar</button>
+              </div>
+            </div>
+            <div class="signature-pad-box">
+              <canvas id="signature-canvas" width="520" height="150" class="signature-canvas"></canvas>
+              <span class="signature-pad-box__hint">Assine aqui dentro</span>
+            </div>
+          </div>
+
+          <hr class="divider" />
+
+          <div>
+            <div class="section-heading" style="margin-bottom:10px;">
+              <div>
+                <h2 style="font-size:16px;">Carimbo Profissional</h2>
+                <p>O carimbo digital já é gerado automaticamente com seu nome e CREFITO — ou você pode enviar uma imagem do seu carimbo físico</p>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                <label class="btn btn--secondary btn--sm" style="cursor:pointer;">
+                  <span>Enviar foto do carimbo (opcional)</span>
+                  <input type="file" id="input-stamp-file" accept="image/png,image/jpeg,image/webp" hidden />
+                </label>
+                ${
+                  draft.stampDataUrl
+                    ? '<button type="button" id="btn-reset-stamp" class="btn btn--ghost btn--sm">Usar carimbo digital automático</button>'
+                    : ''
+                }
+              </div>
+            </div>
+
+            <label style="display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--text-secondary);cursor:pointer;margin-bottom:12px;">
+              <input type="checkbox" id="chk-show-stamp" ${draft.showStamp ? 'checked' : ''} />
+              <span>Exibir carimbo nas fichas em PDF (Avaliação, Evolução e Alta)</span>
+            </label>
+
+            <div class="signature-live-preview">
+              <div class="signature-live-preview__badge">Prévia exata de como sairá no rodapé da Ficha em PDF</div>
+              <div id="profile-footer-preview">
+                ${renderFooterPreviewInner()}
+              </div>
+            </div>
+          </div>
+
           <div class="action-bar">
             <span class="status-badge status-badge--active">
               ${renderIcon('shieldCheck', 14)}
               ${isAdmin() ? 'Administrador' : 'Fisioterapeuta'}
             </span>
-            <button type="submit" class="btn btn--primary">Salvar Perfil</button>
+            <button type="submit" class="btn btn--primary btn--lg">
+              ${renderIcon('checkCircle', 18)}
+              <span>Salvar Perfil, Assinatura e Carimbo</span>
+            </button>
           </div>
         </form>
       </div>
@@ -1755,17 +1887,105 @@ function renderProfileView() {
 
   renderAppFrame(html);
 
+  const updatePreview = () => {
+    const el = document.getElementById('profile-footer-preview');
+    if (el) el.innerHTML = renderFooterPreviewInner();
+  };
+
+  const canvas = document.getElementById('signature-canvas');
+  const pad = initSignaturePadCanvas(canvas, {
+    onChange(dataUrl) {
+      draft.signatureDataUrl = dataUrl;
+      updatePreview();
+    },
+  });
+
+  document.getElementById('prof-name')?.addEventListener('input', (e) => {
+    draft.name = e.target.value;
+    updatePreview();
+  });
+  document.getElementById('prof-crefito')?.addEventListener('input', (e) => {
+    draft.crefito = e.target.value;
+    updatePreview();
+  });
+  document.getElementById('prof-title')?.addEventListener('input', (e) => {
+    draft.specialtyTitle = e.target.value;
+    updatePreview();
+  });
+  document.getElementById('chk-show-stamp')?.addEventListener('change', (e) => {
+    draft.showStamp = Boolean(e.target.checked);
+    updatePreview();
+  });
+
+  document.getElementById('btn-clear-signature')?.addEventListener('click', () => {
+    pad.clear();
+    draft.signatureDataUrl = '';
+    updatePreview();
+  });
+
+  document.getElementById('input-signature-file')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await processUploadedInkImage(file, {
+        maxWidth: 480,
+        maxHeight: 160,
+        removeWhiteBg: true,
+      });
+      pad.clear();
+      draft.signatureDataUrl = dataUrl;
+      updatePreview();
+      showToast('Imagem da assinatura carregada! Clique em Salvar para gravar.');
+    } catch (err) {
+      showToast(err?.message || 'Erro ao carregar assinatura.', 'error');
+    }
+  });
+
+  document.getElementById('input-stamp-file')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await processUploadedInkImage(file, {
+        maxWidth: 360,
+        maxHeight: 180,
+        removeWhiteBg: true,
+      });
+      draft.stampDataUrl = dataUrl;
+      draft.showStamp = true;
+      const chk = document.getElementById('chk-show-stamp');
+      if (chk) chk.checked = true;
+      updatePreview();
+      showToast('Imagem do carimbo carregada! Clique em Salvar para gravar.');
+    } catch (err) {
+      showToast(err?.message || 'Erro ao carregar carimbo.', 'error');
+    }
+  });
+
+  document.getElementById('btn-reset-stamp')?.addEventListener('click', () => {
+    draft.stampDataUrl = '';
+    updatePreview();
+    showToast('Carimbo digital automático restaurado.');
+  });
+
   document.getElementById('profile-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const fd = new FormData(e.target);
-    const name = String(fd.get('name') || '').trim();
-    const crefito = String(fd.get('crefito') || '').trim();
+    const name = draft.name.trim();
+    const crefito = draft.crefito.trim();
+    const specialtyTitle = draft.specialtyTitle.trim() || 'Fisioterapeuta';
     if (!name) return;
 
     try {
-      await service.updateOwnProfile({ name, crefito });
-      state.profile = { ...state.profile, name, crefito };
-      showToast('Perfil atualizado!');
+      const payload = {
+        name,
+        crefito,
+        specialtyTitle,
+        showStamp: draft.showStamp,
+        signatureDataUrl: draft.signatureDataUrl,
+        stampDataUrl: draft.stampDataUrl,
+      };
+      await service.updateOwnProfile(payload);
+      state.profile = { ...state.profile, ...payload };
+      showToast('Perfil, assinatura e carimbo salvos com sucesso!');
       renderProfileView();
     } catch (err) {
       showToast(err?.message || 'Erro ao atualizar perfil.', 'error');

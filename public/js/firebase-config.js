@@ -14,6 +14,7 @@ export const INITIAL_ADMIN_EMAIL = 'hernanivalinote@gmail.com';
 export const INITIAL_ADMIN_PROFILE = {
   name: 'Hernani Camilo Valinote',
   crefito: 'CREFITO 19: 81686-F',
+  specialtyTitle: 'Fisioterapeuta · Ortopedia',
 };
 
 export const FIREBASE_CONFIG = {
