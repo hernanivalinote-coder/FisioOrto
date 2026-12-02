@@ -255,6 +255,7 @@ export function buildAssessmentPrintHtml(patient, profile, options = {}) {
               </div>
               <p class="acb-checks-row">
                 <span class="acb-semi">Tipo:</span>
+                ${renderCheckOption('Sem dor', painTypesSet.has('sem_dor'))}
                 ${renderCheckOption('Queimação', painTypesSet.has('queimacao'))}
                 ${renderCheckOption('Pontada', painTypesSet.has('pontada'))}
                 ${renderCheckOption('Contínua', painTypesSet.has('continua'))}

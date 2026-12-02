@@ -110,6 +110,7 @@ export const CATALOG = {
     { id: 'esportiva', label: 'Ortopedia Esportiva', icon: 'trophy' },
   ],
   painTypes: [
+    { id: 'sem_dor', label: 'Sem dor', icon: 'smile' },
     { id: 'queimacao', label: 'Queimação', icon: 'zap' },
     { id: 'pontada', label: 'Pontada', icon: 'target' },
     { id: 'continua', label: 'Contínua', icon: 'minus' },
