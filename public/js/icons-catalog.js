@@ -124,6 +124,14 @@ export const CATALOG = {
     { id: 'deformidades', label: 'Deformidades', icon: 'compass' },
     { id: 'hipotrofia', label: 'Hipertrofia/Hipotrofia', icon: 'dumbbell' },
   ],
+  admStatus: [
+    { id: 'preservada', label: 'Preservada', icon: 'checkCircle' },
+    { id: 'reduzida', label: 'Reduzida', icon: 'alertTriangle' },
+  ],
+  strengthStatus: [
+    { id: 'preservada', label: 'Preservada', icon: 'checkCircle' },
+    { id: 'reduzida', label: 'Reduzida', icon: 'alertTriangle' },
+  ],
   symptoms: [
     { id: 'dor', label: 'Dor musculoesquelética', icon: 'zap' },
     { id: 'edema', label: 'Edema / Derrame articular', icon: 'droplet' },

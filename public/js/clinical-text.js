@@ -80,6 +80,14 @@ export function generateAssessmentText(assessment = {}) {
   if (inspection.length) {
     parts.push(`Inspeção: ${formatListPt(inspection).toLowerCase()}.`);
   }
+  if (assessment.admStatus) {
+    const admLabel = mapIdsToLabels([assessment.admStatus], CATALOG.admStatus)[0];
+    if (admLabel) parts.push(`ADM: ${admLabel.toLowerCase()}.`);
+  }
+  if (assessment.strengthStatus) {
+    const strLabel = mapIdsToLabels([assessment.strengthStatus], CATALOG.strengthStatus)[0];
+    if (strLabel) parts.push(`Força muscular: ${strLabel.toLowerCase()}.`);
+  }
   if (symptoms.length) {
     parts.push(`Sinais e sintomas: ${formatListPt(symptoms)}.`);
   }

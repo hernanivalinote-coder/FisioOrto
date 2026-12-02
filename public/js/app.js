@@ -986,9 +986,11 @@ function mountAssessmentTab(container, patient) {
     inspection: [...(existing.inspection || [])],
     inspectionNotes: existing.inspectionNotes || '',
     palpation: existing.palpation || '',
+    admStatus: existing.admStatus || '',
     admRows: Array.isArray(existing.admRows)
       ? existing.admRows.map((r) => ({ ...r }))
       : [{ joint: '', active: '', passive: '', notes: '' }],
+    strengthStatus: existing.strengthStatus || '',
     strengthRows: Array.isArray(existing.strengthRows)
       ? existing.strengthRows.map((r) => ({ ...r }))
       : [{ muscle: '', right: '', left: '' }],
@@ -1135,9 +1137,12 @@ function mountAssessmentTab(container, patient) {
         </div>
 
         <div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <span class="field__label">Amplitude de Movimento (ADM)</span>
             <button type="button" id="btn-add-adm-row" class="btn btn--ghost btn--sm">${renderIcon('plus', 14)}<span>Linha ADM</span></button>
+          </div>
+          <div style="margin-bottom:10px;">
+            ${renderIconGrid({ groupId: 'admStatus', items: CATALOG.admStatus, selected: draft.admStatus, single: true, compact: true })}
           </div>
           <div id="adm-rows-container" class="form-grid" style="gap:8px;">
             ${renderAdmRowsHtml()}
@@ -1145,9 +1150,12 @@ function mountAssessmentTab(container, patient) {
         </div>
 
         <div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <span class="field__label">Força Muscular (Oxford 0–5)</span>
             <button type="button" id="btn-add-str-row" class="btn btn--ghost btn--sm">${renderIcon('plus', 14)}<span>Linha Força</span></button>
+          </div>
+          <div style="margin-bottom:10px;">
+            ${renderIconGrid({ groupId: 'strengthStatus', items: CATALOG.strengthStatus, selected: draft.strengthStatus, single: true, compact: true })}
           </div>
           <div id="str-rows-container" class="form-grid" style="gap:8px;">
             ${renderStrengthRowsHtml()}

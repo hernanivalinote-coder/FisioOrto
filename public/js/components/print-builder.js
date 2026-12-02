@@ -315,7 +315,11 @@ export function buildAssessmentPrintHtml(patient, profile, options = {}) {
             </div>
 
             <div>
-              <p class="acb-table-title">Amplitude de Movimento (ADM)</p>
+              <p class="acb-table-title">
+                Amplitude de Movimento (ADM):&nbsp;&nbsp;
+                ${renderCheckOption('Preservada', !blank && a.admStatus === 'preservada')}
+                ${renderCheckOption('Reduzida', !blank && a.admStatus === 'reduzida')}
+              </p>
               <table class="acb-table">
                 <thead>
                   <tr>
@@ -344,7 +348,11 @@ export function buildAssessmentPrintHtml(patient, profile, options = {}) {
             </div>
 
             <div>
-              <p class="acb-table-title">Avaliação da Força Muscular (Escala de Oxford 0-5)</p>
+              <p class="acb-table-title">
+                Avaliação da Força Muscular (Escala de Oxford 0-5):&nbsp;&nbsp;
+                ${renderCheckOption('Preservada', !blank && a.strengthStatus === 'preservada')}
+                ${renderCheckOption('Reduzida', !blank && a.strengthStatus === 'reduzida')}
+              </p>
               <table class="acb-table">
                 <thead>
                   <tr>
